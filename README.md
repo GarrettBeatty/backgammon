@@ -1,0 +1,22 @@
+# Backgammon
+
+An online backgammon game with a Go backend, built so that any front end
+(website, iOS, Android) can be plugged in through the same API.
+
+## Plan
+
+1. **Game engine** (`engine/`): the rules of backgammon as a standalone Go
+   package with no networking: board, legal moves, bearing off, the doubling
+   cube, scoring, and a simple computer opponent.
+2. **Server**: HTTP for creating and joining games, WebSockets for live play,
+   with a documented message protocol that every front end speaks. Supports
+   online player vs. player (guests with invite links) and player vs. computer.
+3. **Web front end**: React + TypeScript, talking only to the public API.
+4. **Deploy on Cloudflare**: the Go server in Cloudflare Containers, the site
+   served as static assets, and D1 for accounts and game history later.
+
+## Development
+
+```sh
+go test ./...
+```

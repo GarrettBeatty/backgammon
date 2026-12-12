@@ -29,6 +29,10 @@ type Config struct {
 	BotDelay time.Duration
 	// IdleTimeout removes games with no activity for this long. Defaults to 24h.
 	IdleTimeout time.Duration
+	// DisconnectAfter closes connections to games with no activity for this
+	// long, so a forgotten browser tab does not keep the server running (and
+	// billed). Players reconnect with their token. Defaults to 10 minutes.
+	DisconnectAfter time.Duration
 	// NewRoller supplies dice for each new game. Defaults to random dice.
 	NewRoller func() engine.Roller
 	Logger    *slog.Logger
@@ -49,6 +53,9 @@ func New(cfg Config) *Server {
 	}
 	if cfg.IdleTimeout == 0 {
 		cfg.IdleTimeout = 24 * time.Hour
+	}
+	if cfg.DisconnectAfter == 0 {
+		cfg.DisconnectAfter = 10 * time.Minute
 	}
 	if cfg.NewRoller == nil {
 		cfg.NewRoller = func() engine.Roller { return engine.RandomRoller(nil) }
@@ -95,9 +102,13 @@ func (s *Server) sweep(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for id, r := range s.rooms {
-		if now.Sub(r.idleSince()) > s.cfg.IdleTimeout {
+		idle := now.Sub(r.idleSince())
+		switch {
+		case idle > s.cfg.IdleTimeout:
 			r.close()
 			delete(s.rooms, id)
+		case idle > s.cfg.DisconnectAfter:
+			r.disconnectAll()
 		}
 	}
 }
@@ -195,7 +206,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		conn.Close(websocket.StatusGoingAway, "game closed")
+		conn.Close(websocket.StatusGoingAway, "closed by server; reconnect to continue")
 	}()
 
 	// Reader: applies each action and reports errors back to this client only.

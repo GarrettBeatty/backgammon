@@ -12,8 +12,8 @@ An online backgammon game with a Go backend, built so that any front end
    with a documented message protocol that every front end speaks. Supports
    online player vs. player (guests with invite links) and player vs. computer.
 3. **Web front end**: React + TypeScript, talking only to the public API.
-4. **Deploy on Cloudflare**: the Go server in Cloudflare Containers, the site
-   served as static assets, and D1 for accounts and game history later.
+4. **Deploy for free on Google Cloud**: the Go server on Cloud Run's free
+   tier, deployed from GitHub Actions. See [docs/deploy.md](docs/deploy.md).
 
 ## Development
 

@@ -129,4 +129,8 @@ If a roll leaves no legal move, the server passes the turn automatically.
 
 - Games live in memory and are removed after 24 hours without activity, or
   when the server restarts.
+- Connections to a game with no activity for 10 minutes are closed (status
+  1001, going away), and hosting can also end a connection after 60 minutes.
+  Clients should reconnect with the same token; the next `state` message
+  brings them up to date.
 - Players are guests identified only by their game token. Accounts come later.

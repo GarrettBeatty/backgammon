@@ -226,3 +226,25 @@ func TestSweepRemovesIdleGames(t *testing.T) {
 		t.Fatal("idle game not removed")
 	}
 }
+
+func TestSweepDisconnectsIdleClients(t *testing.T) {
+	s, ts := newTestServer(t)
+	_, seat := post(t, ts.URL+"/api/games", `{"mode":"pvp"}`)
+	c := dial(t, ts, seat.GameID, seat.Token)
+	read(t, c)
+	s.sweep(time.Now().Add(11 * time.Minute))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var m ServerMessage
+	if err := wsjson.Read(ctx, c, &m); websocket.CloseStatus(err) != websocket.StatusGoingAway {
+		t.Fatalf("expected going-away close, got %v", err)
+	}
+	if s.room(seat.GameID) == nil {
+		t.Fatal("game should be kept for reconnecting")
+	}
+	// Reconnecting with the same token works.
+	c2 := dial(t, ts, seat.GameID, seat.Token)
+	if st := read(t, c2).State; st.You != engine.White {
+		t.Fatalf("reconnected as %v", st.You)
+	}
+}

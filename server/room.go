@@ -284,6 +284,17 @@ func (r *Room) close() {
 	if r.botTimer != nil {
 		r.botTimer.Stop()
 	}
+	r.disconnectAllLocked()
+}
+
+// disconnectAll closes every connection but keeps the game for reconnecting.
+func (r *Room) disconnectAll() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.disconnectAllLocked()
+}
+
+func (r *Room) disconnectAllLocked() {
 	for c := range r.clients {
 		delete(r.clients, c)
 		close(c.send)

@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -14,3 +15,48 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test -race ./...
+      - name: Docker image builds
+        run: docker build -t backgammon:ci .
+
+  # Deploys the API to Google Cloud Run on every push to main. It is skipped
+  # until the repository variables from docs/deploy.md are set.
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    concurrency: deploy
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION || 'us-east1' }}
+      IMAGE: ${{ vars.GCP_REGION || 'us-east1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/backgammon/server:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Build and push image
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+      # Settings chosen to stay inside Cloud Run's free tier:
+      #   min-instances 0   scale to zero when nobody is playing
+      #   max-instances 1   one instance, so both players of a game share memory
+      #   cpu-throttling    only billed while a request or WebSocket is open
+      #   timeout 3600      WebSockets last up to an hour; clients reconnect
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy backgammon-api \
+            --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
+            --allow-unauthenticated \
+            --service-account "backgammon-runtime@$PROJECT.iam.gserviceaccount.com" \
+            --min-instances 0 --max-instances 1 --cpu-throttling \
+            --cpu 1 --memory 256Mi --concurrency 1000 --timeout 3600 \
+            --set-env-vars "ALLOWED_ORIGINS=${{ vars.ALLOWED_ORIGINS || '*' }}" \
+            --quiet
+          echo "API URL: $(gcloud run services describe backgammon-api --project "$PROJECT" --region "$REGION" --format 'value(status.url)')" >> "$GITHUB_STEP_SUMMARY"

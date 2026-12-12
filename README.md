@@ -18,5 +18,14 @@ An online backgammon game with a Go backend, built so that any front end
 ## Development
 
 ```sh
-go test ./...
+go test ./...                                # run all tests
+ALLOWED_ORIGINS='*' go run ./cmd/server      # API on http://localhost:8080
 ```
+
+Front ends talk to the server using the API in [docs/protocol.md](docs/protocol.md).
+
+| Path | What it is |
+|---|---|
+| `engine/` | Rules, game state, scoring, computer opponent |
+| `server/` | HTTP + WebSocket API and in-memory game rooms |
+| `cmd/server/` | The server binary |
